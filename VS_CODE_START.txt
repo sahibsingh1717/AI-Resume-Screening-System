@@ -1,0 +1,20 @@
+VS CODE QUICK START (WINDOWS)
+
+1. Extract this folder.
+2. Open VS Code -> File -> Open Folder.
+3. Select AI_Resume_Screening_System (the folder containing app.py).
+4. Open Terminal -> New Terminal.
+5. Run these commands:
+
+   py -m venv .venv
+   .\.venv\Scripts\Activate.ps1
+   python -m pip install --upgrade pip
+   pip install -r requirements.txt
+   streamlit run app.py
+
+If PowerShell activation is blocked, use Command Prompt terminal and run:
+   .venv\Scripts\activate.bat
+
+Alternative: double-click RUN_PROJECT.bat.
+
+App URL: http://localhost:8501

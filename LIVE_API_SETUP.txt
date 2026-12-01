@@ -1,0 +1,31 @@
+LIVE JOB API SETUP
+
+PRIMARY PROVIDER: IndianAPI Jobs API
+Official documentation:
+https://indianapi.in/documentation/jobs-api
+
+1. Create/sign in to an IndianAPI account and obtain a Jobs API key.
+2. Copy .env.example to .env:
+   copy .env.example .env
+3. Open .env and replace:
+   INDIANAPI_API_KEY=PASTE_YOUR_INDIANAPI_KEY_HERE
+   with your real key.
+4. Install dependencies:
+   python -m pip install -r requirements.txt
+5. Start the app:
+   streamlit run app.py
+
+The application sends the resume-derived search query and the selected Job Location
+as title/location filters to https://jobs.indianapi.in/jobs.
+
+The API requires the x-api-key request header. Do not put your real API key directly
+into source code or commit .env to Git.
+
+PROVIDER ORDER
+1. IndianAPI - preferred for location-specific Indian jobs.
+2. Joblet.ai - secondary live provider.
+3. Authorized Indeed provider - optional and disabled by default.
+4. Remotive - remote-jobs fallback only when the above providers return no jobs.
+
+The Streamlit UI shows provider diagnostics when an API key is missing or a provider
+returns an error.

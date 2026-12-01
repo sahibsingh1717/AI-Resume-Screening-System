@@ -1,5 +1,22 @@
+# Python
+__pycache__/
+*.py[cod]
 venv/
 .venv/
-__pycache__/
+.pytest_cache/
+
+# Secrets
 .env
-*.pyc
+.env.*
+!.env.example
+
+# User data
+uploads/*
+!uploads/.gitkeep
+resumes/*
+!resumes/.gitkeep
+
+# Editor / OS
+.vscode/*.log
+.DS_Store
+Thumbs.db

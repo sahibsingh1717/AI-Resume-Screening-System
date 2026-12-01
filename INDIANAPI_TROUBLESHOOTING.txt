@@ -1,0 +1,21 @@
+IMPORTANT
+
+If the Streamlit page says "Remotive" as the source, you are running an older copy of the project.
+Use this fixed folder and start Streamlit from THIS folder.
+
+1. Create .env:
+   copy .env.example .env
+
+2. Put your real IndianAPI key in .env:
+   INDIANAPI_API_KEY=YOUR_KEY
+
+3. Install dependencies:
+   pip install -r requirements.txt
+
+4. Optional direct API test:
+   python test_indianapi.py
+
+5. Start the app:
+   streamlit run app.py
+
+The fixed version loads .env automatically. IndianAPI is the primary provider. Joblet, Remotive and Indeed are disabled by default so old/fallback sources cannot replace IndianAPI silently.
