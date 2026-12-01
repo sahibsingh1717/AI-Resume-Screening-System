@@ -16,157 +16,138 @@ from src.ats_scorer import calculate_ats_score
 from src.database import get_jobs, save_job
 from job_api.integrate import search_jobs_for_resume
 
-st.set_page_config(page_title="AI Resume Screening", layout="wide")
+st.set_page_config(page_title="AI Resume Screening", layout="wide", initial_sidebar_state="collapsed")
 st.markdown("""
 <style>
-/* Custom tidal background: two independently moving vector wave layers. */
+/* Light-field design: warm edges, quiet white canvas, compact ink navigation. */
 .stApp {
-    background: #f4f8fb;
-    color: #182f47;
-    font-family: "Times New Roman", Times, serif;
+    background: #fff;
+    color: #171918;
+    font-family: Arial, Helvetica, sans-serif;
     isolation: isolate;
 }
-.stApp::before, .stApp::after {
+.stApp::before {
     content: "";
     position: fixed;
-    inset: 0;
-    pointer-events: none;
+    top: 0; left: 0; right: 0;
+    height: 440px;
     z-index: -1;
-    background-repeat: no-repeat;
-    background-size: max(1200px, 115vw) max(780px, 115vh);
-    will-change: background-position;
+    pointer-events: none;
+    background:
+        radial-gradient(ellipse at 0% 0%, #ffc6a5 0%, transparent 40%),
+        radial-gradient(ellipse at 100% 0%, #f3b395 0%, transparent 37%),
+        radial-gradient(ellipse at 48% 0%, #f1e8dd 0%, transparent 48%),
+        linear-gradient(180deg,#fff6ef 0%,#fff 92%);
+    background-size: 115% 100%, 115% 100%, 100% 100%, 100% 100%;
+    animation: lightfield 17s ease-in-out infinite alternate;
 }
-.stApp::before {
-    background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221600%22%20height%3D%22850%22%20viewBox%3D%220%200%201600%20850%22%3E%3Cg%20%3E%3Cpath%20fill%3D%22%2376b7d4%22%20fill-opacity%3D%22.16%22%20d%3D%22M0%20510C240%20360%20420%20790%20730%20570S1220%20350%201600%20480V850H0Z%22%2F%3E%3Cpath%20fill%3D%22%2376b7d4%22%20fill-opacity%3D%22.16%22%20d%3D%22M0%20630C240%20440%20470%20860%20800%20650S1260%20440%201600%20590V850H0Z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%2376b7d4%22%20stroke-opacity%3D%22.48%22%20stroke-width%3D%221.25%22%3E%3Cpath%20d%3D%22M-60%20470%20C240%20280%20470%20710%20760%20510%20S1240%20290%201660%20445%22%2F%3E%3Cpath%20d%3D%22M-60%20483%20C240%20293%20470%20723%20760%20523%20S1240%20303%201660%20458%22%2F%3E%3Cpath%20d%3D%22M-60%20496%20C240%20306%20470%20736%20760%20536%20S1240%20316%201660%20471%22%2F%3E%3Cpath%20d%3D%22M-60%20509%20C240%20319%20470%20749%20760%20549%20S1240%20329%201660%20484%22%2F%3E%3Cpath%20d%3D%22M-60%20522%20C240%20332%20470%20762%20760%20562%20S1240%20342%201660%20497%22%2F%3E%3Cpath%20d%3D%22M-60%20535%20C240%20345%20470%20775%20760%20575%20S1240%20355%201660%20510%22%2F%3E%3Cpath%20d%3D%22M-60%20548%20C240%20358%20470%20788%20760%20588%20S1240%20368%201660%20523%22%2F%3E%3Cpath%20d%3D%22M-60%20561%20C240%20371%20470%20801%20760%20601%20S1240%20381%201660%20536%22%2F%3E%3Cpath%20d%3D%22M-60%20574%20C240%20384%20470%20814%20760%20614%20S1240%20394%201660%20549%22%2F%3E%3Cpath%20d%3D%22M-60%20587%20C240%20397%20470%20827%20760%20627%20S1240%20407%201660%20562%22%2F%3E%3Cpath%20d%3D%22M-60%20600%20C240%20410%20470%20840%20760%20640%20S1240%20420%201660%20575%22%2F%3E%3Cpath%20d%3D%22M-60%20613%20C240%20423%20470%20853%20760%20653%20S1240%20433%201660%20588%22%2F%3E%3Cpath%20d%3D%22M-60%20626%20C240%20436%20470%20866%20760%20666%20S1240%20446%201660%20601%22%2F%3E%3Cpath%20d%3D%22M-60%20639%20C240%20449%20470%20879%20760%20679%20S1240%20459%201660%20614%22%2F%3E%3Cpath%20d%3D%22M-60%20652%20C240%20462%20470%20892%20760%20692%20S1240%20472%201660%20627%22%2F%3E%3Cpath%20d%3D%22M-60%20665%20C240%20475%20470%20905%20760%20705%20S1240%20485%201660%20640%22%2F%3E%3Cpath%20d%3D%22M-60%20678%20C240%20488%20470%20918%20760%20718%20S1240%20498%201660%20653%22%2F%3E%3Cpath%20d%3D%22M-60%20691%20C240%20501%20470%20931%20760%20731%20S1240%20511%201660%20666%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E');
-    background-position: 0% 100%;
-    animation: tidal-bottom 19s ease-in-out infinite alternate;
+@keyframes lightfield {
+    from { background-position: 0 0,100% 0,50% 0,0 0; }
+    to { background-position: 15% 0,85% 0,50% 0,0 0; }
 }
 .stApp::after {
-    background-image: url('data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A%2F%2Fwww.w3.org%2F2000%2Fsvg%22%20width%3D%221600%22%20height%3D%22850%22%20viewBox%3D%220%200%201600%20850%22%3E%3Cg%20transform%3D%22translate(1600%20850)%20rotate(180)%22%3E%3Cpath%20fill%3D%22%239daddc%22%20fill-opacity%3D%22.12%22%20d%3D%22M0%20510C240%20360%20420%20790%20730%20570S1220%20350%201600%20480V850H0Z%22%2F%3E%3Cpath%20fill%3D%22%239daddc%22%20fill-opacity%3D%22.12%22%20d%3D%22M0%20630C240%20440%20470%20860%20800%20650S1260%20440%201600%20590V850H0Z%22%2F%3E%3Cg%20fill%3D%22none%22%20stroke%3D%22%239daddc%22%20stroke-opacity%3D%22.48%22%20stroke-width%3D%221.25%22%3E%3Cpath%20d%3D%22M-60%20470%20C240%20280%20470%20710%20760%20510%20S1240%20290%201660%20445%22%2F%3E%3Cpath%20d%3D%22M-60%20483%20C240%20293%20470%20723%20760%20523%20S1240%20303%201660%20458%22%2F%3E%3Cpath%20d%3D%22M-60%20496%20C240%20306%20470%20736%20760%20536%20S1240%20316%201660%20471%22%2F%3E%3Cpath%20d%3D%22M-60%20509%20C240%20319%20470%20749%20760%20549%20S1240%20329%201660%20484%22%2F%3E%3Cpath%20d%3D%22M-60%20522%20C240%20332%20470%20762%20760%20562%20S1240%20342%201660%20497%22%2F%3E%3Cpath%20d%3D%22M-60%20535%20C240%20345%20470%20775%20760%20575%20S1240%20355%201660%20510%22%2F%3E%3Cpath%20d%3D%22M-60%20548%20C240%20358%20470%20788%20760%20588%20S1240%20368%201660%20523%22%2F%3E%3Cpath%20d%3D%22M-60%20561%20C240%20371%20470%20801%20760%20601%20S1240%20381%201660%20536%22%2F%3E%3Cpath%20d%3D%22M-60%20574%20C240%20384%20470%20814%20760%20614%20S1240%20394%201660%20549%22%2F%3E%3Cpath%20d%3D%22M-60%20587%20C240%20397%20470%20827%20760%20627%20S1240%20407%201660%20562%22%2F%3E%3Cpath%20d%3D%22M-60%20600%20C240%20410%20470%20840%20760%20640%20S1240%20420%201660%20575%22%2F%3E%3Cpath%20d%3D%22M-60%20613%20C240%20423%20470%20853%20760%20653%20S1240%20433%201660%20588%22%2F%3E%3Cpath%20d%3D%22M-60%20626%20C240%20436%20470%20866%20760%20666%20S1240%20446%201660%20601%22%2F%3E%3Cpath%20d%3D%22M-60%20639%20C240%20449%20470%20879%20760%20679%20S1240%20459%201660%20614%22%2F%3E%3Cpath%20d%3D%22M-60%20652%20C240%20462%20470%20892%20760%20692%20S1240%20472%201660%20627%22%2F%3E%3Cpath%20d%3D%22M-60%20665%20C240%20475%20470%20905%20760%20705%20S1240%20485%201660%20640%22%2F%3E%3Cpath%20d%3D%22M-60%20678%20C240%20488%20470%20918%20760%20718%20S1240%20498%201660%20653%22%2F%3E%3Cpath%20d%3D%22M-60%20691%20C240%20501%20470%20931%20760%20731%20S1240%20511%201660%20666%22%2F%3E%3C%2Fg%3E%3C%2Fg%3E%3C%2Fsvg%3E');
-    background-position: 100% 0%;
-    animation: tidal-top 23s ease-in-out infinite alternate;
+    content: "";
+    position: fixed; inset: 0; z-index: -1; pointer-events: none;
+    background:
+        repeating-linear-gradient(90deg, transparent 0px, transparent 78px, rgba(97,63,47,.045) 79px, transparent 80px);
+    mask-image: linear-gradient(180deg,#000 0%,transparent 27%);
 }
-@keyframes tidal-bottom {
-    from { background-position: 0% 100%; }
-    to { background-position: 100% 80%; }
-}
-@keyframes tidal-top {
-    from { background-position: 100% 0%; }
-    to { background-position: 0% 18%; }
-}
-[data-testid="stAppViewContainer"], [data-testid="stMain"] {
-    background: transparent;
+[data-testid="stAppViewContainer"], [data-testid="stMain"] { background: transparent; }
+[data-testid="stHeader"] { background: transparent; }
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"] { display: none !important; }
+[data-testid="stMainBlockContainer"], .block-container {
+    max-width: 1120px; padding-top: 2.65rem; padding-bottom: 5rem;
 }
 .stApp h1, .stApp h2, .stApp h3, .stApp h4,
-.stApp p, .stApp label, .stApp button, .stApp input, .stApp textarea,
-.stApp li, .stApp a, [data-testid="stMetricValue"], [data-testid="stMetricLabel"],
-[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"] {
-    font-family: "Times New Roman", Times, serif !important;
+.stApp p, .stApp label, .stApp button, .stApp input,
+.stApp textarea, .stApp a, .stApp li,
+[data-testid="stMetricLabel"], [data-testid="stMetricValue"] {
+    font-family: Arial, Helvetica, sans-serif !important;
 }
-[data-testid="stHeader"] { background: rgba(243,247,251,.85); }
-[data-testid="stMainBlockContainer"], .block-container {
-    max-width: 1220px; padding-top: 2.7rem; padding-bottom: 4rem;
+[data-testid="stRadio"] { margin: 0 auto; width: fit-content; max-width: 100%; }
+[data-testid="stRadio"] [role="radiogroup"] {
+    display: flex; flex-wrap: wrap; justify-content: center; align-items: center;
+    gap: 5px; padding: 7px; width: fit-content; max-width: 100%;
+    background: #191a19; border: 1px solid #393a37; border-radius: 999px;
+    box-shadow: 0 6px 20px #34231e25;
 }
-[data-testid="stSidebar"] {
-    background: #fafcfe;
-    border-right: 1px solid #d5e0eb;
+[data-testid="stRadio"] [role="radiogroup"] label {
+    border-radius: 999px; padding: .6rem 1.15rem; margin: 0;
+    min-height: 40px; cursor: pointer; transition: background .2s, color .2s;
 }
-[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p { color: #314b63; }
-.workspace-brand {
-    color: #203d59; padding: 0 0 1.15rem;
-    border-bottom: 1px solid #d8e3ec; margin-bottom: .8rem;
+[data-testid="stRadio"] [role="radiogroup"] label p { color: #e2e1de !important; font-size: .88rem; font-weight: 500; }
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) { background: #fdfdfb; }
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:checked) p { color: #191a19 !important; }
+[data-testid="stRadio"] [role="radiogroup"] label:not(:has(input:checked)):hover { background: #393b38; }
+[data-testid="stRadio"] [role="radiogroup"] label:has(input:focus-visible) { outline: 2px solid #eea87e; outline-offset: 2px; }
+[data-testid="stRadio"] [role="radiogroup"] label > div:first-child:has(input) { position: absolute; opacity: 0; width: 1px; height: 1px; overflow: hidden; }
+.lightfield-hero {
+    position: relative; text-align: center; padding: 4.4rem 1rem 3.4rem;
+    animation: rise .55s ease-out both;
 }
-.workspace-brand strong { font-size: 1.65rem; letter-spacing: -.035em; }
-.workspace-brand small { display: block; color: #63768a; font-size: .92rem; margin-top: .25rem; }
-[data-testid="stSidebar"] [role="radiogroup"] label {
-    padding: .48rem .4rem; border-radius: 5px;
-    transition: background .18s ease;
+.lightfield-hero h1 {
+    font-size: clamp(2rem, 4.5vw, 3.6rem) !important; line-height: 1.07;
+    font-weight: 600; letter-spacing: -.055em; color: #171918;
+    margin: 0 auto .95rem; padding: 0; max-width: 760px;
 }
-[data-testid="stSidebar"] [role="radiogroup"] label:hover { background: #e7eff7; }
-.workspace-heading {
-    display: flex; align-items: flex-end; justify-content: space-between;
-    gap: 1.5rem; padding: .6rem 0 1.25rem;
-    border-bottom: 1px solid #b9ccde; margin-bottom: .6rem;
-    animation: reveal .45s ease-out both;
+.lightfield-hero p { margin: 0 auto; max-width: 530px; font-size: 1rem; line-height: 1.65; color: #73736f; }
+.feature-strip {
+    display: flex; justify-content: center; align-items: center; flex-wrap: wrap;
+    gap: .65rem 2rem; margin: 1.9rem 0 0; color: #676a66; font-size: .82rem;
 }
-.workspace-heading h1 {
-    color: #153653; font-size: clamp(2rem, 3vw, 2.85rem) !important;
-    font-weight: 700; line-height: 1.1; letter-spacing: -.035em;
-    padding: 0; margin: 0 0 .55rem;
-}
-.workspace-heading p { margin: 0; color: #48637c; font-size: 1.1rem; }
-.workspace-index {
-    color: #45627d; border-left: 1px solid #b8cbdc;
-    padding-left: 1.1rem; flex-shrink: 0; font-size: .94rem;
-    line-height: 1.75; min-width: 126px;
-}
-.workspace-index span { color: #23738a; font-weight: bold; margin-right: .55rem; }
-.stApp h2 { color: #183c5b; font-size: 1.75rem; font-weight: 700; padding-top: .65rem; }
-.stApp h3 { color: #29465e; font-size: 1.38rem; }
-.stApp hr { border-color: #d1dce7; }
-[data-testid="stMetric"] {
-    background: #fff; border: 1px solid #dce5ee; border-radius: 8px;
-    padding: 1rem 1.1rem; box-shadow: 0 2px 5px #17334d09;
-    position: relative; overflow: hidden; min-height: 98px;
-    transition: transform .2s ease, box-shadow .2s ease;
-}
-[data-testid="stMetric"]::after {
-    content: ""; position: absolute; top: 0; right: 0; width: 5px; height: 100%;
-    background: #277a93;
-}
-[data-testid="stHorizontalBlock"] > div:nth-child(2) [data-testid="stMetric"]::after { background: #5473b9; }
-[data-testid="stHorizontalBlock"] > div:nth-child(3) [data-testid="stMetric"]::after { background: #bd8a45; }
-[data-testid="stMetricValue"] { color: #173e60; font-weight: 700; }
-[data-testid="stMetric"]:hover { transform: translateY(-3px); box-shadow: 0 8px 18px #17334d16; }
+.feature-strip span::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: #bd8566; margin-right: .5rem; vertical-align: 2px; }
+.stApp h2 { font-weight: 600; letter-spacing: -.035em; font-size: 1.65rem; color: #20221f; }
+.stApp h3 { font-weight: 600; letter-spacing: -.025em; font-size: 1.25rem; }
+.stApp hr { border-color: #e8e8e3; }
 [data-testid="stFileUploaderDropzone"] {
-    background: rgba(255,255,255,.95); border: 1px dashed #8daec8;
-    border-radius: 8px; padding: 1.5rem;
-    transition: background .2s ease, border-color .2s ease;
+    background: #fafaf8; border: 1px dashed #bcbcb4; border-radius: 14px; padding: 1.4rem;
+    transition: border-color .2s, background .2s;
 }
-[data-testid="stFileUploaderDropzone"]:hover {
-    background: #eaf3fa; border-color: #277a93;
+[data-testid="stFileUploaderDropzone"]:hover { background: #fff8f1; border-color: #b78362; }
+[data-testid="stMetric"] {
+    background: #fff; border: 1px solid #e5e5e0; border-radius: 12px;
+    padding: 1rem 1.15rem; box-shadow: 0 2px 10px #25211b05;
+    transition: border-color .2s, transform .2s;
 }
+[data-testid="stMetric"]:hover { border-color: #c6aa95; transform: translateY(-2px); }
+[data-testid="stMetricValue"] { color: #20221f; font-weight: 600; }
+[data-testid="stMetricLabel"] { color: #6b6e67; }
 [data-testid="stExpander"] details, [data-testid="stForm"] {
-    background: rgba(255,255,255,.96); border: 1px solid #d6e1eb; border-radius: 8px;
+    border: 1px solid #e5e5e0; border-radius: 12px; background: #fff;
 }
-[data-testid="stDataFrame"] { border: 1px solid #d6e1eb; border-radius: 8px; overflow: hidden; }
-[data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea { background: #fff; color: #182f47; }
+[data-testid="stDataFrame"] { border: 1px solid #e5e5e0; border-radius: 10px; overflow: hidden; }
+[data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea { background: #fafaf8; color: #191a19; }
 .stButton button, .stDownloadButton button, .stLinkButton a,
 [data-testid="stFormSubmitButton"] button {
-    background: #235e82; color: white; border: 1px solid #235e82;
-    border-radius: 6px; font-weight: 600;
-    transition: background .18s ease, transform .18s ease, box-shadow .18s ease;
+    background: #1a1b1a; color: #fff; border: 1px solid #1a1b1a; border-radius: 8px;
+    transition: background .18s, transform .18s;
 }
 .stButton button:hover, .stDownloadButton button:hover, .stLinkButton a:hover,
-[data-testid="stFormSubmitButton"] button:hover {
-    background: #17476a; color: white; border-color: #17476a;
-    transform: translateY(-1px); box-shadow: 0 4px 10px #17334d20;
-}
-.stApp button:focus-visible, .stApp a:focus-visible { outline: 2px solid #277a93; outline-offset: 3px; }
-@keyframes reveal { from { opacity: 0; transform: translateY(7px); } to { opacity: 1; transform: translateY(0); } }
-@media(max-width: 850px) {
-    .workspace-heading { align-items: flex-start; flex-direction: column; gap: .7rem; }
-    .workspace-index { display: none; }
-    .stApp::before, .stApp::after { background-size: 1200px 100vh; }
+[data-testid="stFormSubmitButton"] button:hover { background: #49433d; color: #fff; border-color: #49433d; transform: translateY(-1px); }
+.stApp button:focus-visible, .stApp a:focus-visible { outline: 2px solid #bc8568; outline-offset: 3px; }
+@keyframes rise { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+@media(max-width: 640px) {
+    .lightfield-hero { padding: 2.7rem 0 2rem; }
+    .lightfield-hero h1 { font-size: 2.15rem !important; }
+    [data-testid="stRadio"] [role="radiogroup"] label { padding: .5rem .7rem; }
+    .feature-strip { gap: .6rem 1rem; }
 }
 @media(prefers-reduced-motion: reduce) {
-    .stApp::before, .stApp::after, .workspace-heading { animation: none !important; }
+    .stApp::before, .lightfield-hero { animation: none !important; }
     [data-testid="stMetric"], .stApp button, .stLinkButton a { transition: none; transform: none !important; }
 }
 </style>
 """, unsafe_allow_html=True)
-st.sidebar.markdown('<div class="workspace-brand"><strong>Resume workspace</strong><small>Screening and recruitment</small></div>', unsafe_allow_html=True)
 
-page = st.sidebar.radio("Navigation", ["Resume Screening", "Job Management"])
+page = st.radio("Navigation", ["Resume Screening", "Job Management"], horizontal=True, label_visibility="collapsed", key="main_navigation")
 
 if page == "Resume Screening":
     st.markdown("""
-<div class="workspace-heading">
-  <div>
-    <h1>AI Resume Screening<br>&amp; Job Recommendation System</h1>
-    <p>Review your resume and explore opportunities that match your skills.</p>
-  </div>
-  <div class="workspace-index"><span>01</span> Upload resume<br><span>02</span> Review matches<br><span>03</span> Explore jobs</div>
+<div class="lightfield-hero">
+    <h1>Find the right role.<br>Start with your resume.</h1>
+    <p>AI resume screening and job recommendations. Understand your strengths, improve ATS compatibility and explore relevant openings.</p>
+    <div class="feature-strip"><span>Resume analysis</span><span>ATS scoring</span><span>Live job search</span></div>
 </div>
 """, unsafe_allow_html=True)
     st.header("Upload Resume")
