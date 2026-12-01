@@ -21,7 +21,7 @@ class LiveJobSearch:
         jobs = []
 
         # IndianAPI is the preferred provider for location-specific Indian jobs.
-        if os.getenv("INDIANAPI_ENABLED", "true").lower() == "true":
+        if os.getenv("INDIANAPI_ENABLED", "false").lower() == "true":
             if not self.indianapi.enabled():
                 self.provider_errors.append(
                     "IndianAPI: API key is missing. Add INDIANAPI_API_KEY to .env."
@@ -55,7 +55,7 @@ class LiveJobSearch:
                 self.provider_errors.append(f"Indeed: {exc}")
 
         # Remote-only fallback when the location-specific providers return nothing.
-        if os.getenv("REMOTIVE_ENABLED", "false").lower() == "true" and not jobs:
+        if os.getenv("REMOTIVE_ENABLED", "true").lower() == "true" and not jobs:
             try:
                 found = self.remotive.search(query=query, location=location, limit=limit)
                 jobs.extend(found)
