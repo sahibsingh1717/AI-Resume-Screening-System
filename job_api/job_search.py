@@ -4,6 +4,7 @@ from .providers.indianapi import IndianAPIClient
 from .providers.joblet import JobletClient
 from .providers.remotive import RemotiveClient
 from .providers.indeed import IndeedClient
+from .providers.youth4work import Youth4workClient
 
 
 class LiveJobSearch:
@@ -16,6 +17,7 @@ class LiveJobSearch:
         self.joblet = JobletClient()
         self.remotive = RemotiveClient()
         self.indeed = IndeedClient()
+        self.youth4work = Youth4workClient()
 
     def search(self, query="", location="India", limit=20):
         jobs = []
@@ -34,6 +36,16 @@ class LiveJobSearch:
                         self.providers_used.append("IndianAPI")
                 except Exception as exc:
                     self.provider_errors.append(f"IndianAPI: {exc}")
+
+        remote = location.strip().lower() in {"remote", "worldwide", "anywhere"}
+        if os.getenv("YOUTH4WORK_ENABLED", "true").lower() == "true" and not remote:
+            try:
+                found = self.youth4work.search(query=query, location=location, limit=limit)
+                jobs.extend(found)
+                if found:
+                    self.providers_used.append("Youth4work")
+            except Exception as exc:
+                self.provider_errors.append(f"Youth4work: {exc}")
 
         # Keep Joblet as a secondary live provider.
         if os.getenv("JOBLET_ENABLED", "false").lower() == "true":
@@ -55,7 +67,7 @@ class LiveJobSearch:
                 self.provider_errors.append(f"Indeed: {exc}")
 
         # Remote-only fallback when the location-specific providers return nothing.
-        if os.getenv("REMOTIVE_ENABLED", "true").lower() == "true" and not jobs:
+        if os.getenv("REMOTIVE_ENABLED", "true").lower() == "true" and not jobs and remote:
             try:
                 found = self.remotive.search(query=query, location=location, limit=limit)
                 jobs.extend(found)
