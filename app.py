@@ -20,7 +20,7 @@ st.set_page_config(page_title="AI Resume Screening", page_icon="📄", layout="w
 st.title("📄 AI Resume Screening & Job Recommendation System")
 st.caption("Python • NLP • Machine Learning • Live Job API • MySQL • Streamlit")
 
-page = st.sidebar.radio("Navigation", ["Resume Screening", "Job Management", "Project Info"])
+page = st.sidebar.radio("Navigation", ["Resume Screening", "Job Management"])
 
 if page == "Resume Screening":
     st.header("Upload Resume")
@@ -239,33 +239,3 @@ elif page == "Job Management":
     jobs = get_jobs()
     if jobs:
         st.dataframe(pd.DataFrame(jobs), use_container_width=True, hide_index=True)
-
-else:
-    st.header("📘 Project Information")
-
-    st.markdown("""
-### Objective
-Automatically screen resumes, extract skills, compare resumes with job descriptions,
-identify skill gaps, and recommend suitable jobs.
-
-### Modules
-1. Resume PDF Processing
-2. Text Cleaning
-3. Skill Extraction
-4. NLP Text Similarity
-5. Skill Matching
-6. Live Job API Integration
-7. Job Recommendation
-8. MySQL Database
-9. Streamlit Dashboard
-10. ATS Resume Compatibility Scoring
-
-### Live API Integration
-The application uses IndianAPI Jobs API as the preferred live provider for location-specific
-Indian job searches. Joblet.ai is retained as a secondary provider, with Remotive as a
-remote-jobs fallback. An Indeed adapter is included only for authorized provider access.
-
-### ML/NLP
-TF-IDF and cosine similarity are used for text matching. Skill matching is combined
-with text similarity to calculate an overall software-generated match score.
-""")
