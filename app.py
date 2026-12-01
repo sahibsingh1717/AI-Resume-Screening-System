@@ -16,9 +16,141 @@ from src.ats_scorer import calculate_ats_score
 from src.database import get_jobs, save_job
 from job_api.integrate import search_jobs_for_resume
 
-st.set_page_config(page_title="AI Resume Screening", page_icon="📄", layout="wide")
-st.title("📄 AI Resume Screening & Job Recommendation System")
-st.caption("Python • NLP • Machine Learning • Live Job API • MySQL • Streamlit")
+st.set_page_config(page_title="AI Resume Screening", layout="wide")
+st.markdown("""
+<style>
+/* Editorial palette: ivory, deep teal, terracotta and ochre. */
+.stApp {
+    background: #f8f5ee;
+    color: #253d3a;
+    font-family: "Times New Roman", Times, serif;
+}
+.stApp h1, .stApp h2, .stApp h3, .stApp h4,
+.stApp p, .stApp label, .stApp button, .stApp input,
+.stApp textarea, .stApp li, .stApp a,
+[data-testid="stMetricValue"], [data-testid="stMetricLabel"],
+[data-testid="stMarkdownContainer"], [data-testid="stCaptionContainer"],
+[data-testid="stFileUploaderDropzoneInstructions"] {
+    font-family: "Times New Roman", Times, serif !important;
+}
+[data-testid="stHeader"] { background: rgba(248,245,238,.94); }
+[data-testid="stMainBlockContainer"], .block-container {
+    max-width: 1250px;
+    padding-top: 3.6rem;
+    padding-bottom: 4rem;
+}
+[data-testid="stSidebar"] {
+    background: #eee8db;
+    border-right: 1px solid #d8cfbc;
+}
+[data-testid="stSidebar"] [data-testid="stMarkdownContainer"] p {
+    color: #253d3a;
+}
+.sidebar-name {
+    font: bold 1.45rem "Times New Roman", Times, serif;
+    color: #174b48;
+    border-bottom: 2px solid #b66b51;
+    padding: .25rem 0 1rem;
+    margin-bottom: 1rem;
+}
+.resume-hero {
+    background: #194c49;
+    background-image: linear-gradient(115deg,#194c49 0%,#235f59 100%);
+    border-radius: 5px 5px 24px 5px;
+    border-left: 7px solid #d3a85b;
+    padding: clamp(1.3rem, 3vw, 2.5rem);
+    margin-bottom: 1.2rem;
+    box-shadow: 0 8px 24px rgba(37,61,58,.10);
+    animation: appear .35s ease-out;
+}
+.resume-hero h1 {
+    font-size: clamp(2rem, 3.6vw, 3.2rem) !important;
+    color: #fff8e8 !important;
+    line-height: 1.12;
+    margin: .5rem 0 .75rem;
+    padding: 0;
+    letter-spacing: -.025em;
+}
+.resume-hero p { color: #e9e8d6 !important; font-size: 1.12rem; margin: 0; }
+.resume-hero .eyebrow {
+    color: #f4cc83;
+    text-transform: uppercase;
+    font: bold .78rem "Times New Roman", Times, serif;
+    letter-spacing: .17em;
+}
+.stApp h2 {
+    color: #194c49;
+    font-size: 1.9rem;
+    border-left: 4px solid #b66b51;
+    padding-left: .65rem;
+}
+.stApp h3 { color: #254d49; font-size: 1.45rem; }
+[data-testid="stMetric"] {
+    background: #fffdf8;
+    border: 1px solid #e0d9c9;
+    border-top: 4px solid #176b65;
+    border-radius: 9px;
+    padding: 1rem 1.15rem;
+    box-shadow: 0 3px 9px rgba(37,61,58,.05);
+    transition: transform .18s ease, box-shadow .18s ease;
+}
+[data-testid="stHorizontalBlock"] > div:nth-child(2) [data-testid="stMetric"] { border-top-color: #b66b51; }
+[data-testid="stHorizontalBlock"] > div:nth-child(3) [data-testid="stMetric"] { border-top-color: #c59a45; }
+[data-testid="stMetricValue"] { color: #174b48; }
+[data-testid="stFileUploaderDropzone"] {
+    background: #fffdf8;
+    border: 1px dashed #8ca59a;
+    border-radius: 12px;
+    padding: 1.2rem;
+    transition: border-color .18s ease, background .18s ease;
+}
+[data-testid="stFileUploaderDropzone"]:hover { border-color: #176b65; background: #f0f6ef; }
+[data-testid="stExpander"] details, [data-testid="stForm"] {
+    background: #fffdf8;
+    border: 1px solid #ddd5c5;
+    border-radius: 9px;
+}
+[data-testid="stDataFrame"] { border: 1px solid #ddd5c5; border-radius: 8px; overflow: hidden; }
+[data-testid="stTextInput"] input, [data-testid="stTextArea"] textarea {
+    background: #fffdf8;
+    color: #253d3a;
+}
+.stButton button, .stDownloadButton button, .stLinkButton a,
+[data-testid="stFormSubmitButton"] button {
+    background: #176b65;
+    color: #fffdf8;
+    border: 1px solid #176b65;
+    border-radius: 7px;
+    transition: transform .18s ease, background .18s ease, box-shadow .18s ease;
+}
+.stButton button:hover, .stDownloadButton button:hover, .stLinkButton a:hover,
+[data-testid="stFormSubmitButton"] button:hover {
+    background: #124e49;
+    color: white;
+    border-color: #124e49;
+    box-shadow: 0 4px 12px rgba(23,107,101,.18);
+    transform: translateY(-1px);
+}
+.stApp button:focus-visible, .stApp a:focus-visible {
+    outline: 2px solid #a76442;
+    outline-offset: 3px;
+}
+[data-testid="stMetric"]:hover { transform: translateY(-2px); box-shadow: 0 6px 14px rgba(37,61,58,.10); }
+.stApp hr { border-color: #ddd5c5; }
+@keyframes appear { from { opacity: .6; transform: translateY(5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) {
+    .resume-hero { animation: none; }
+    [data-testid="stMetric"], .stApp button, .stLinkButton a { transition: none; }
+    [data-testid="stMetric"]:hover, .stApp button:hover, .stLinkButton a:hover { transform: none; }
+}
+</style>
+<div class="resume-hero">
+    <div class="eyebrow">Career screening workspace</div>
+    <h1>AI Resume Screening &amp; Job Recommendation System</h1>
+    <p>Assess your resume, identify skill gaps and discover relevant job opportunities.</p>
+</div>
+""", unsafe_allow_html=True)
+st.sidebar.markdown('<div class="sidebar-name">Resume Workspace</div>', unsafe_allow_html=True)
 
 page = st.sidebar.radio("Navigation", ["Resume Screening", "Job Management"])
 
@@ -51,7 +183,7 @@ if page == "Resume Screening":
 
             # ATS compatibility score (transparent heuristic, not a vendor ATS score)
             st.divider()
-            st.header("📊 ATS Resume Compatibility Score")
+            st.header("ATS Resume Compatibility Score")
             ats_result = calculate_ats_score(raw, skills=skills, sections=sections)
             ats_col1, ats_col2 = st.columns([1, 2])
             ats_col1.metric("ATS Compatibility", f"{ats_result['score']}/100")
@@ -79,7 +211,7 @@ if page == "Resume Screening":
             # LIVE JOB RECOMMENDATIONS
             # ---------------------------------------------------------
             st.divider()
-            st.header("🌐 Live Job Recommendations")
+            st.header("Live Job Recommendations")
             st.caption("Jobs are fetched from the configured live job API and then matched against your resume.")
 
             location = st.text_input("Job Location", value="India", help="Enter an Indian city such as Ludhiana, Jalandhar, Mohali or Chandigarh, or Remote.")
@@ -166,7 +298,7 @@ if page == "Resume Screening":
                                 st.write("**Missing Skills:**", r["Missing Skills"] or "None")
 
                                 if r["Apply URL"]:
-                                    st.link_button("🔗 View / Apply", r["Apply URL"])
+                                    st.link_button("View / Apply", r["Apply URL"])
 
                                 if r["_job"].description:
                                     st.write("**Job Description:**")
@@ -182,7 +314,7 @@ if page == "Resume Screening":
                     )
 
             st.divider()
-            st.header("💾 Local Database Jobs")
+            st.header("Local Database Jobs")
 
             local_results = []
             for job in get_jobs():
@@ -214,7 +346,7 @@ if page == "Resume Screening":
             st.error(f"Could not process PDF: {e}")
 
 elif page == "Job Management":
-    st.header("💼 Job Management")
+    st.header("Job Management")
 
     with st.form("job"):
         title = st.text_input("Job Title")
