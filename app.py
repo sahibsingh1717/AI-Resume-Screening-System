@@ -82,8 +82,8 @@ if page == "Resume Screening":
             st.header("🌐 Live Job Recommendations")
             st.caption("Jobs are fetched from the configured live job API and then matched against your resume.")
 
-            location = st.text_input("Job Location", value="Remote")
-            st.caption("Remote listings from Remotive may have country eligibility restrictions and a 24-hour delay.")
+            location = st.text_input("Job Location", value="India", help="Enter an Indian city such as Ludhiana, Jalandhar, Mohali or Chandigarh, or Remote.")
+            st.caption("Indian city listings: Youth4work. For remote listings, enter Remote (Remotive feed may be delayed by 24 hours).")
 
             if not skills:
                 st.warning("No skills were detected from the resume, so live job matching may be limited.")
@@ -178,7 +178,7 @@ if page == "Resume Screening":
                     st.warning(
                         "No live jobs were returned by the enabled providers. "
                         "Open Provider diagnostics above for the exact API error. "
-                        "Try Remote as the location or check your provider configuration."
+                        "Try a different Indian city or India for nationwide jobs, or check provider diagnostics."
                     )
 
             st.divider()
