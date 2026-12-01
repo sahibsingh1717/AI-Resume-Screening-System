@@ -1,7 +1,16 @@
 import re
 import requests
+import streamlit as st
 from html import unescape
 from ..models import Job
+
+
+@st.cache_data(ttl=21600, show_spinner=False)
+def fetch_remotive_feed(base, timeout):
+    response = requests.get(base, timeout=timeout)
+    response.raise_for_status()
+    payload = response.json()
+    return payload.get("jobs", []) if isinstance(payload, dict) else []
 
 
 class RemotiveClient:
@@ -33,11 +42,7 @@ class RemotiveClient:
         return requested in location or location in requested or "worldwide" in location
 
     def search(self, query="", location="India", limit=20):
-        params = {"search": query, "limit": min(max(limit * 3, 20), 100)}
-        response = requests.get(self.base, params=params, timeout=self.timeout)
-        response.raise_for_status()
-        payload = response.json()
-        items = payload.get("jobs", []) if isinstance(payload, dict) else []
+        items = fetch_remotive_feed(self.base, self.timeout)
 
         jobs = []
         for item in items:
@@ -66,6 +71,8 @@ class RemotiveClient:
                     posted_date=str(item.get("publication_date") or ""),
                 )
             )
-            if len(jobs) >= limit:
-                break
-        return jobs
+        terms = set(re.findall(r"[a-z0-9+#.]+", query.lower()))
+        def relevance(job):
+            words = set(re.findall(r"[a-z0-9+#.]+", (job.title + " " + " ".join(job.skills) + " " + job.description).lower()))
+            return len(terms & words)
+        return sorted(jobs, key=relevance, reverse=True)[:limit]
