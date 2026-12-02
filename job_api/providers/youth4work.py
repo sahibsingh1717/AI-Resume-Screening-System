@@ -75,7 +75,7 @@ class Youth4workClient:
                 item.get("title"), item.get("summary"), item.get("description"),
                 ", ".join(skills), item.get("type"), item.get("experienceYears")
             ] if x)
-            jobs.append(Job(
+            job = Job(
                 id=str(item.get("id") or ""), title=str(item["title"]),
                 company=str(item.get("company") or "Not disclosed"),
                 location=str(item.get("city") or "Not disclosed"),
@@ -83,5 +83,7 @@ class Youth4workClient:
                 url=str(item.get("url") or ""), source="Youth4work",
                 salary=f"INR {salary} lakh/year" if salary else "",
                 posted_date=str(item.get("posted") or "")
-            ))
+            )
+            job.job_type = str(item.get("type") or "")
+            jobs.append(job)
         return jobs
