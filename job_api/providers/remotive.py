@@ -57,8 +57,7 @@ class RemotiveClient:
             if isinstance(tags, str):
                 tags = [x.strip() for x in tags.split(",") if x.strip()]
 
-            jobs.append(
-                Job(
+            job = Job(
                     id=str(item.get("id") or ""),
                     title=item.get("title") or "",
                     company=item.get("company_name") or "",
@@ -70,7 +69,8 @@ class RemotiveClient:
                     salary=str(item.get("salary") or ""),
                     posted_date=str(item.get("publication_date") or ""),
                 )
-            )
+            job.job_type = str(item.get("job_type") or "")
+            jobs.append(job)
         terms = set(re.findall(r"[a-z0-9+#.]+", query.lower()))
         def relevance(job):
             words = set(re.findall(r"[a-z0-9+#.]+", (job.title + " " + " ".join(job.skills) + " " + job.description).lower()))
