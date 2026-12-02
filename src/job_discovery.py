@@ -27,7 +27,7 @@ def job_row(job, region):
 
 @st.cache_data(ttl=3600, show_spinner=False)
 def jobicy_feed():
-    response = requests.get("https://jobicy.com/api/v2/remote-jobs",
+    response = requests.get("https://jobicy.com/api/jobs",
                             params={"count": 100}, timeout=10)
     response.raise_for_status()
     jobs = response.json().get("jobs", [])
@@ -38,6 +38,18 @@ def jobicy_feed():
                  salary=" ".join(str(x) for x in [j.get("salaryCurrency"), j.get("salaryMin"), j.get("salaryMax"), j.get("salaryPeriod")] if x is not None) if j.get("salaryMin") else "",
                  posted=j.get("pubDate", ""), job_type=j.get("jobType") or [],
                  region="International remote") for j in jobs if j.get("jobTitle")]
+
+
+@st.cache_data(ttl=3600, show_spinner=False)
+def remoteok_feed():
+    response = requests.get("https://remoteok.com/api", headers={"User-Agent": "ResumeScreeningJobExplorer/1.0"}, timeout=10)
+    response.raise_for_status()
+    return [dict(title=j.get("position", ""), company=j.get("company", ""),
+                 location=j.get("location") or "Eligibility not specified",
+                 description=unescape(re.sub(r"<[^>]+>", " ", j.get("description") or "")),
+                 skills=j.get("tags") or [], url=j.get("url", ""), source="Remote OK",
+                 salary="", posted=j.get("date", ""), job_type="", region="International remote")
+            for j in response.json() if isinstance(j, dict) and j.get("position")]
 
 
 def rank(row, aliases, skills, city, job_type):
@@ -88,7 +100,7 @@ def discover(query, aliases, skills, city, job_type, source, pages):
     if source in {"Live jobs", "Both"}:
         if city not in {"Remote", "Worldwide"}:
             india(city, "India-wide" if city == "India" else "Preferred location", query, job_type, pages)
-            if best() < 3 and city != "India":
+            if city != "India":
                 india("India", "India-wide", query, job_type, pages)
             if best() < 3:
                 # Relax role/type query, retain preference penalties in ranking.
@@ -97,6 +109,12 @@ def discover(query, aliases, skills, city, job_type, source, pages):
                     broad = next((w for w in norm(aliases[0]).split() if len(w) > 2 and w not in {"intern", "engineer", "developer"}), "")
                 if broad != query or job_type:
                     india("India", "India-wide", broad, "", 1)
+                # Try alternative role phrases, then a general feed if needed.
+                for alternative in list(dict.fromkeys(aliases))[:3]:
+                    if alternative.casefold() != query.casefold():
+                        india("India", "India-wide", alternative, "", 1)
+                if not any(rank(row, aliases, skills, city, job_type) for row in rows):
+                    india("India", "India-wide", "", "", 1)
         if city in {"Remote", "Worldwide"} or best() < 3:
             try:
                 rows.extend(job_row(j, "International remote") for j in RemotiveClient().search(query=query, location="Remote", limit=1000))
@@ -106,6 +124,10 @@ def discover(query, aliases, skills, city, job_type, source, pages):
                 rows.extend(jobicy_feed())
             except Exception as exc:
                 errors.append(f"Jobicy: {exc}")
+            try:
+                rows.extend(remoteok_feed())
+            except Exception as exc:
+                errors.append(f"Remote OK: {exc}")
     if source in {"Saved local jobs", "Both"}:
         try:
             rows.extend(dict(title=j["title"], company=j["company"], location=j["location"],
