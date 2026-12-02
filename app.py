@@ -20,6 +20,7 @@ from src.database import get_jobs, save_job, database_backend
 from job_api.integrate import search_jobs_for_resume
 from job_api.providers.youth4work import Youth4workClient
 from job_api.providers.remotive import RemotiveClient
+from src.job_discovery import discover
 
 st.set_page_config(page_title="AI Resume Screening", layout="wide", initial_sidebar_state="expanded")
 st.markdown("""
@@ -219,7 +220,7 @@ st.markdown("""
 page = st.radio("Navigation", ["Resume Screening", "Find Jobs"], horizontal=True, label_visibility="collapsed", key="main_navigation")
 
 # Keep the landing page centered; expand the results workspace to the available viewport.
-if page == "Resume Screening" and "resume_result" in st.session_state:
+if page == "Find Jobs" or (page == "Resume Screening" and "resume_result" in st.session_state):
     st.markdown("""
 <style>
 [data-testid="stMainBlockContainer"], .block-container {
@@ -448,7 +449,7 @@ elif page == "Find Jobs":
         "Data Analyst": ("data analyst", "business intelligence analyst", "bi analyst"),
         "Data Scientist": ("data scientist", "data science"),
         "Machine Learning Engineer": ("machine learning", "ml engineer", "ai engineer"),
-        "AI / ML Intern": ("ai intern", "ml intern", "machine learning intern", "artificial intelligence intern"),
+        "AI / ML Intern": ("ai intern", "ml intern", "ai ml intern", "machine learning intern", "artificial intelligence intern", "ai internship", "machine learning internship"),
         "Python Developer": ("python developer", "python engineer"),
         "Software Developer": ("software developer", "software engineer", "application developer"),
         "Web Developer": ("web developer", "frontend developer", "front end developer", "full stack developer", "full-stack developer"),
@@ -475,7 +476,7 @@ elif page == "Find Jobs":
     locations = ["India", "Ludhiana", "Jalandhar", "Mohali", "Chandigarh", "Amritsar",
                  "Patiala", "Bathinda", "Pathankot", "Delhi", "New Delhi", "Noida",
                  "Gurugram", "Bangalore", "Hyderabad", "Pune", "Mumbai", "Chennai",
-                 "Kolkata", "Ahmedabad", "Jaipur", "Remote"]
+                 "Kolkata", "Ahmedabad", "Jaipur", "Remote", "Worldwide"]
     types = {"Any job type": "", "Full-time": "full-time", "Part-time": "part-time",
              "Internship": "internship", "Work from home": "work-from-home"}
     skill_options = ["Python", "SQL", "Pandas", "NumPy", "Machine Learning", "NLP",
@@ -488,79 +489,95 @@ elif page == "Find Jobs":
     known = {x.casefold(): x for x in skill_options}
     for skill in resume.get("skills", []):
         known.setdefault(str(skill).casefold(), str(skill))
-    def contains_term(text, term):
-        return bool(re.search(r"(?<!\w)" + re.escape(term.casefold()) + r"(?!\w)", text.casefold()))
-
     with st.container(border=True):
+        left, middle, right = st.columns(3)
+        with left:
+            role = st.selectbox("Job role", list(roles), index=0, key="discovery_role")
+        with middle:
+            city = st.selectbox("Preferred location", locations, key="discovery_city")
+        with right:
+            source = st.selectbox("Job source", ["Both", "Live jobs", "Saved local jobs"], key="discovery_source")
         left, right = st.columns(2)
         with left:
-            role = st.selectbox("Job role", ["Choose a role"] + list(roles), key="explore_role")
+            job_type = st.selectbox("Job type", list(types), key="discovery_type")
         with right:
-            city = st.selectbox("Location", locations, key="explore_city")
-        left, right = st.columns(2)
-        with left:
-            source = st.selectbox("Job source", ["Live jobs", "Saved local jobs", "Both"], key="explore_source")
-        with right:
-            job_type = st.selectbox("Job type", list(types), key="explore_type",
-                                    disabled=city == "Remote" or source == "Saved local jobs")
-        selected_skills = st.multiselect("Skills (optional — match any selected skill)", sorted(known.values(), key=str.casefold), key="explore_skills")
-        page_limit = st.selectbox("Maximum live results to retrieve", [20, 60, 100], index=1,
-                                  disabled=source == "Saved local jobs" or city == "Remote", key="explore_limit")
-    if role == "Choose a role":
-        st.info("Select a job role above to see matching jobs automatically.")
-    else:
+            page_limit = st.selectbox("Indian results per search", [20, 40, 60, 100], index=1, key="discovery_limit")
+        selected_skills = st.multiselect("Preferred skills", sorted(known.values(), key=str.casefold), key="discovery_skills")
+        search_now = st.button("Search jobs", type="primary", use_container_width=True)
+    st.caption("Search checks your preferred city, then India-wide and international remote alternatives when full matches are scarce. Saved records are labelled separately.")
+    params = (role, city, source, job_type, page_limit, tuple(selected_skills))
+    if search_now or ("discovery_results" not in st.session_state and role != "All roles"):
         query = "" if role == "All roles" else query_overrides.get(role, role)
-        aliases = roles[role]
-        def matches(title, text, skills, strict_role):
-            content_text = " ".join([str(title), str(text), " ".join(map(str, skills or []))])
-            if strict_role and aliases and not any(contains_term(str(title), alias) for alias in aliases):
-                return False
-            return not selected_skills or any(contains_term(content_text, skill) for skill in selected_skills)
-
-        if source in {"Live jobs", "Both"}:
-            st.subheader("Live vacancies")
-            try:
-                with st.spinner("Finding matching vacancies..."):
-                    if city == "Remote":
-                        jobs = RemotiveClient().search(query=query, location="Remote", limit=1000)
-                        more = False
-                        st.caption("Source: Remotive. Remote listings have a 24-hour delay and may have country eligibility restrictions. Job type filtering is not available here.")
-                    else:
-                        jobs, more = Youth4workClient().search_selected(role=query, location=city, job_type=types[job_type], max_pages=page_limit // 20)
-                        st.caption("Source: Youth4work. Search uses the selected role, location and job type.")
-                filtered = [job for job in jobs if matches(job.title, job.description, job.skills, strict_role=city == "Remote")]
-                st.write(f"**{len(filtered)} results** from the retrieved listings")
-                if more:
-                    st.caption("More provider results may be available. Increase the maximum live results to retrieve additional pages.")
-                if not filtered:
-                    st.info("No matching live vacancies returned. Try a broader role, another city or fewer skill filters.")
-                for job in filtered:
-                    with st.container(border=True):
-                        st.markdown(f"**{job.title}**")
-                        st.caption(f"{job.company} · {job.location} · {job.source}")
-                        if job.salary:
-                            st.write("Salary:", job.salary)
-                        if job.posted_date:
-                            st.caption(f"Posted: {job.posted_date}")
-                        if job.skills:
-                            st.write("Skills:", ", ".join(map(str, job.skills)))
-                        if job.url and job.url.startswith(("https://", "http://")):
-                            st.link_button("View / Apply", job.url)
-            except Exception as exc:
-                st.warning(f"Live search unavailable: {exc}")
-        if source in {"Saved local jobs", "Both"}:
-            st.subheader("Saved local jobs")
-            st.caption("Includes existing demo and manually saved records; these are not verified live vacancies. Job type is not stored locally.")
-            try:
-                rows = []
-                for job in get_jobs():
-                    if city != "India" and not contains_term(job["location"], city):
-                        continue
-                    if matches(job["title"], job["description"], job["skills"], strict_role=True):
-                        rows.append({"Job": job["title"], "Company": job["company"], "Location": job["location"], "Skills": ", ".join(job["skills"])})
-                if rows:
-                    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
-                else:
-                    st.info("No matching saved jobs.")
-            except Exception as exc:
-                st.warning(f"Local database unavailable: {exc}")
+        with st.spinner("Searching and ranking vacancies..."):
+            st.session_state["discovery_results"] = discover(query, roles[role], selected_skills, city, types[job_type], source, page_limit // 20)
+        st.session_state["discovery_params"] = params
+    if "discovery_results" not in st.session_state:
+        with st.sidebar:
+            st.markdown('<div class="sidebar-workspace-name">Job explorer</div>', unsafe_allow_html=True)
+            st.caption("Select your preferences to start.")
+        st.info("Choose a role and location, then click Search jobs.")
+    elif st.session_state.get("discovery_params") != params:
+        with st.sidebar:
+            st.markdown('<div class="sidebar-workspace-name">Job explorer</div>', unsafe_allow_html=True)
+            st.caption("New filters selected.")
+        st.info("Click Search jobs to apply the updated preferences.")
+    else:
+        rows, errors, notices = st.session_state["discovery_results"]
+        groups = {
+            "All matches": rows,
+            "Exact matches": [j for j in rows if j["exact"]],
+            "Strong partial matches": [j for j in rows if not j["exact"] and j["score"] >= 60],
+            "Other related matches": [j for j in rows if not j["exact"] and j["score"] < 60],
+            "India-wide alternatives": [j for j in rows if j["region"] == "India-wide"],
+            "International remote": [j for j in rows if j["region"] == "International remote"],
+            "Saved local jobs": [j for j in rows if j["region"] == "Saved local"],
+        }
+        with st.sidebar:
+            with st.container(key="results_navigation"):
+                st.markdown('<div class="sidebar-workspace-name">Job explorer</div>', unsafe_allow_html=True)
+                st.caption(f"{len(rows)} related listings")
+                selected = st.radio("Match categories", list(groups), format_func=lambda x: f"{x} ({len(groups[x])})", label_visibility="collapsed", key="discovery_group")
+                st.divider()
+                st.caption("Exact = all selected preferences found. Partial = some preferences found. Scores are not hiring eligibility.")
+        if errors:
+            with st.expander("Provider diagnostics"):
+                for error in errors:
+                    st.warning(error)
+        for notice in notices:
+            st.caption(notice)
+        if source == "Saved local jobs":
+            st.info("Only saved local records are searched. Select Both to include India-wide and international live jobs.")
+        st.caption("Live sources: Youth4work, Remotive and Jobicy. International results are remote listings; location eligibility and visa requirements must be checked. Saved jobs may be demo records, not live openings.")
+        visible = groups[selected]
+        st.subheader(f"{selected} · {len(visible)}")
+        if not visible:
+            st.info("No listings in this category. Try another match category, fewer preferences, or a broader role.")
+        for index, job in enumerate(visible):
+            with st.container(border=True):
+                left, right = st.columns([4, 1])
+                with left:
+                    st.markdown(f"**{job['title']}**")
+                    st.caption(f"{job['company']} · {job['location']} · {job['source']}")
+                    st.caption(job["region"] + (" · Saved/demo record" if job["region"] == "Saved local" else ""))
+                with right:
+                    st.metric("Preference match", f"{job['score']}%")
+                st.progress(job["score"] / 100)
+                if job["matched"]:
+                    st.write("**Matched skills:**", ", ".join(job["matched"]))
+                if job["missing"]:
+                    st.write("**Not detected:**", ", ".join(job["missing"]))
+                if role != "All roles" and not job["role_exact"]:
+                    st.caption("Related role rather than an exact title match.")
+                if not job["location_ok"]:
+                    st.caption("Outside your preferred location.")
+                if types[job_type] and not job["type_ok"]:
+                    st.caption("Different job type or job type not confirmed.")
+                if job["salary"]:
+                    st.write("Salary:", job["salary"])
+                if job["posted"]:
+                    st.caption(f"Posted: {job['posted']}")
+                if job["url"] and job["url"].startswith(("https://", "http://")):
+                    st.link_button("View / Apply", job["url"])
+                if job["description"]:
+                    with st.expander("Job details"):
+                        st.write(job["description"][:12000])
