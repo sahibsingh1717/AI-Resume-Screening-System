@@ -1,4 +1,6 @@
 import sys
+import tempfile
+from html import escape
 from pathlib import Path
 import pandas as pd
 import streamlit as st
@@ -137,208 +139,250 @@ st.markdown("""
     .stApp::before, .lightfield-hero { animation: none !important; }
     [data-testid="stMetric"], .stApp button, .stLinkButton a { transition: none; transform: none !important; }
 }
+
+/* Post-upload workspace: persistent left rail and independently selected views. */
+.st-key-results_navigation {
+    background: #1e201e; color: #f6f4ef; border-radius: 16px;
+    padding: 1.15rem .85rem; position: sticky; top: 4rem;
+    box-shadow: 0 8px 25px #26231d15;
+}
+.st-key-results_navigation h3, .st-key-results_navigation p,
+.st-key-results_navigation [data-testid="stCaptionContainer"] p { color: #f6f4ef !important; }
+.st-key-results_navigation [data-testid="stRadio"] { width: 100%; margin: .2rem 0 .6rem; }
+.st-key-results_navigation [role="radiogroup"] {
+    display: flex !important; flex-direction: column; align-items: stretch !important;
+    justify-content: flex-start; width: 100% !important; gap: 5px;
+    border: none !important; box-shadow: none !important; border-radius: 0 !important;
+    padding: 0 !important; background: transparent !important;
+}
+.st-key-results_navigation [role="radiogroup"] label {
+    width: 100%; padding: .72rem .7rem !important; border-radius: 8px !important;
+    min-height: 44px; box-sizing: border-box;
+}
+.st-key-results_navigation [role="radiogroup"] label p { white-space: normal; font-size: .87rem !important; line-height: 1.35; }
+.st-key-results_navigation [role="radiogroup"] label:has(input:checked) {
+    background: #f7e3d5 !important;
+}
+.st-key-results_navigation [role="radiogroup"] label:has(input:checked) p { color: #24211e !important; }
+.st-key-results_navigation .stButton button { background: transparent; border: 1px solid #68665e; color: #fff; width: 100%; }
+.st-key-results_navigation .stButton button:hover { background: #45443f; color: #fff; }
+.st-key-results_content {
+    background: #fff; border: 1px solid #e8e5df; border-radius: 16px;
+    padding: clamp(1rem, 2.3vw, 2rem); min-height: 440px;
+    box-shadow: 0 6px 24px #30241d08;
+}
+.results-title { padding: .35rem 0 .9rem; border-bottom: 1px solid #e8e5df; margin-bottom: .65rem; }
+.results-title h1 { font-size: clamp(1.65rem,3vw,2.4rem) !important; letter-spacing: -.045em; margin: 0; padding: 0; }
+.results-title p { color: #75716a; margin: .4rem 0 0; }
+.ats-gauge { width: 174px; height: 174px; max-width: 100%; border-radius: 50%; margin: 1rem auto; display: grid; place-items: center; }
+.ats-gauge-inner { width: 146px; height: 146px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.ats-gauge-inner strong { font-size: 2.65rem; letter-spacing: -.06em; line-height: 1; color: #22241f; }
+.ats-gauge-inner small { color: #77746c; margin-top: .45rem; }
+.skill-chip { display: inline-block; background: #f5eee8; color: #684632; padding: .5rem .8rem; border-radius: 7px; margin: .2rem .25rem .2rem 0; font-size: .87rem; border: 1px solid #eadbd0; }
+@media(max-width: 760px) { .st-key-results_navigation { position: static; } }
+
 </style>
 """, unsafe_allow_html=True)
 
 page = st.radio("Navigation", ["Resume Screening", "Job Management"], horizontal=True, label_visibility="collapsed", key="main_navigation")
 
-if page == "Resume Screening":
-    st.markdown("""
-<div class="lightfield-hero">
-    <h1>Find the right role.<br>Start with your resume.</h1>
-    <p>AI resume screening and job recommendations. Understand your strengths, improve ATS compatibility and explore relevant openings.</p>
-    <div class="feature-strip"><span>Resume analysis</span><span>ATS scoring</span><span>Live job search</span></div>
+
+def render_ats(ats):
+    st.header("ATS Resume Compatibility")
+    score = max(0, min(100, int(ats["score"])))
+    left, right = st.columns([1, 2], gap="medium")
+    with left:
+        st.markdown(f"""
+<div class="ats-gauge" style="background: conic-gradient(#49866f {score}%, #eeeae5 0)">
+    <div class="ats-gauge-inner"><strong>{score}</strong><small>out of 100</small></div>
 </div>
 """, unsafe_allow_html=True)
-    st.header("Upload Resume")
-    uploaded = st.file_uploader("Upload a PDF resume", type=["pdf"])
+    with right:
+        st.subheader("Your compatibility score")
+        st.write("An estimate of how readable and searchable your resume is.")
+        st.caption("Educational heuristic, not a score from a commercial ATS.")
+        st.progress(score / 100)
+    st.divider()
+    st.subheader("Score breakdown")
+    maximums = {"Contact Information": 20, "Resume Sections": 30,
+                "Skills / Keywords": 15, "Readability / Length": 20,
+                "Achievements / Formatting": 15}
+    for category, value in ats["breakdown"].items():
+        maximum = maximums.get(category, 100)
+        st.write(f"**{category}** · {value}/{maximum}")
+        st.progress(max(0.0, min(1.0, value / maximum)))
 
-    if uploaded:
-        path = ROOT / "uploads" / uploaded.name
-        path.write_bytes(uploaded.getvalue())
 
+def render_suggestions(ats):
+    st.header("ATS Improvement Suggestions")
+    st.caption("Practical changes to consider before submitting your resume.")
+    for index, suggestion in enumerate(ats["suggestions"], 1):
+        with st.container(border=True):
+            st.markdown(f"**{index:02d} — Recommendation**")
+            st.write(suggestion)
+
+
+def render_skills(result):
+    st.header("Extracted Skills")
+    skills = result["skills"]
+    st.caption(f"{len(skills)} skills identified in your resume.")
+    if skills:
+        st.markdown("".join(f'<span class="skill-chip">{escape(str(skill))}</span>' for skill in skills), unsafe_allow_html=True)
+    else:
+        st.info("No skills were detected.")
+    with st.expander("View extracted resume text"):
+        st.text_area("Resume text", result["raw"], height=300, disabled=True)
+
+
+def render_live_jobs(result):
+    st.header("Live Job Recommendations")
+    st.caption("Find relevant jobs in Indian cities or remote roles.")
+    with st.form("live_search"):
+        location = st.text_input("Job Location", value=st.session_state.get("live_location", "India"), help="Enter Ludhiana, Jalandhar, Mohali, Chandigarh, India or Remote.")
+        submitted = st.form_submit_button("Find jobs", use_container_width=True)
+    st.caption("Sources: Youth4work for Indian city listings; Remotive for remote listings (24-hour delay).")
+    skills, cleaned = result["skills"], result["cleaned"]
+    if not skills:
+        st.warning("No skills were detected from the resume, so live job matching may be limited.")
+        return
+    if submitted or "live_results" not in st.session_state:
+        location = location.strip() or "India"
+        st.session_state["live_location"] = location
         try:
-            raw = extract_text_from_pdf(str(path))
-            cleaned = clean_text(raw)
-            skills = extract_skills(raw)
-            sections = extract_sections(raw)
-
-            st.success("Resume processed successfully.")
-
+            with st.spinner("Searching jobs and calculating match scores..."):
+                live_jobs, errors, providers, query = search_jobs_for_resume(resume_skills=skills, location=location, limit=20)
+                rows = []
+                for job in live_jobs:
+                    sim = calculate_similarity(cleaned, job.description or "")
+                    matched, missing, skill_score = skill_match(skills, job.skills or [])
+                    rows.append({"Job": job.title or "Untitled Job", "Company": job.company or "Unknown Company",
+                                 "Location": job.location or location, "Match Score": combined_score(sim, skill_score),
+                                 "Text Similarity": sim, "Skill Score": skill_score,
+                                 "Matched Skills": ", ".join(matched), "Missing Skills": ", ".join(missing),
+                                 "Source": job.source, "Apply URL": job.url, "Salary": job.salary,
+                                 "Posted": job.posted_date, "_job": job})
+                st.session_state["live_results"] = (rows, errors, providers, query)
+        except Exception as exc:
+            st.session_state.pop("live_results", None)
+            st.error(f"Job search failed: {exc}")
+            return
+    rows, errors, providers, query = st.session_state["live_results"]
+    if providers:
+        st.caption(f"Sources: {', '.join(providers)} · Search: {query}")
+    if errors:
+        with st.expander("Provider diagnostics"):
+            for error in errors:
+                st.warning(error)
+    if not rows:
+        st.info("No jobs returned. Try another city or Remote, or check provider diagnostics.")
+        return
+    df = pd.DataFrame(rows).sort_values("Match Score", ascending=False).reset_index(drop=True)
+    st.write(f"**{len(df)} matching opportunities** · {st.session_state['live_location']}")
+    st.dataframe(df[["Job", "Company", "Location", "Match Score", "Skill Score", "Source"]], use_container_width=True, hide_index=True)
+    for index, row in df.iterrows():
+        with st.expander(f'{row["Job"]} — {row["Company"]} — {row["Match Score"]}%'):
             a, b, c = st.columns(3)
-            a.metric("Characters", len(raw))
-            b.metric("Skills Found", len(skills))
-            c.metric("Sections", len(sections))
+            a.metric("Overall Match", f'{row["Match Score"]}%')
+            b.metric("Text Similarity", f'{row["Text Similarity"]}%')
+            c.metric("Skill Score", f'{row["Skill Score"]}%')
+            st.write("**Location:**", row["Location"])
+            st.write("**Source:**", row["Source"])
+            if row["Salary"]:
+                st.write("**Salary:**", row["Salary"])
+            if row["Posted"]:
+                st.write("**Posted:**", row["Posted"])
+            st.write("**Matched Skills:**", row["Matched Skills"] or "None")
+            st.write("**Missing Skills:**", row["Missing Skills"] or "None")
+            if row["Apply URL"]:
+                st.link_button("View / Apply", row["Apply URL"], key=f"job_apply_{index}")
+            if row["_job"].description:
+                st.write("**Job Description:**")
+                st.write(row["_job"].description)
 
-            st.subheader("Extracted Skills")
-            st.write(", ".join(skills) if skills else "No skills detected")
 
-            st.subheader("Detected Sections")
-            st.write(", ".join(sections) if sections else "No standard sections detected")
+def render_local_jobs(result):
+    st.header("Local Database Jobs")
+    st.caption("Compare your resume with vacancies saved in the local job database.")
+    try:
+        rows = []
+        for job in get_jobs():
+            sim = calculate_similarity(result["cleaned"], job["description"])
+            matched, missing, skill_score = skill_match(result["skills"], job["skills"])
+            rows.append({"Job": job["title"], "Company": job["company"], "Location": job["location"],
+                         "Match Score": combined_score(sim, skill_score), "Text Similarity": sim,
+                         "Skill Score": skill_score, "Matched Skills": ", ".join(matched),
+                         "Missing Skills": ", ".join(missing)})
+        if not rows:
+            st.info("No local jobs found. Use Job Management to add vacancies.")
+            return
+        df = pd.DataFrame(rows).sort_values("Match Score", ascending=False)
+        st.dataframe(df, use_container_width=True, hide_index=True)
+    except Exception as exc:
+        st.error(f"Local database unavailable: {exc}")
 
-            # ATS compatibility score (transparent heuristic, not a vendor ATS score)
-            st.divider()
-            st.header("ATS Resume Compatibility Score")
-            ats_result = calculate_ats_score(raw, skills=skills, sections=sections)
-            ats_col1, ats_col2 = st.columns([1, 2])
-            ats_col1.metric("ATS Compatibility", f"{ats_result['score']}/100")
-            ats_col1.progress(ats_result["score"] / 100)
-            ats_col2.caption(
-                "Estimated score based on contact details, resume sections, searchable skills, "
-                "text readability, and achievement formatting. This is not an official score "
-                "from any commercial ATS."
-            )
-            st.subheader("Score Breakdown")
-            st.dataframe(
-                pd.DataFrame([{"Category": k, "Points": v} for k, v in ats_result["breakdown"].items()]),
-                use_container_width=True,
-                hide_index=True
-            )
-            st.caption(f"Resume length: {ats_result['word_count']} words • Skills identified: {ats_result['skills_count']}")
-            st.subheader("ATS Improvement Suggestions")
-            for suggestion in ats_result["suggestions"]:
-                st.write(f"• {suggestion}")
 
-            with st.expander("View extracted text"):
-                st.text_area("Resume", raw, height=250)
+def reset_resume():
+    for key in ("resume_result", "live_results", "live_location", "result_navigation"):
+        st.session_state.pop(key, None)
+    st.session_state["upload_version"] = st.session_state.get("upload_version", 0) + 1
 
-            # ---------------------------------------------------------
-            # LIVE JOB RECOMMENDATIONS
-            # ---------------------------------------------------------
-            st.divider()
-            st.header("Live Job Recommendations")
-            st.caption("Jobs are fetched from the configured live job API and then matched against your resume.")
 
-            location = st.text_input("Job Location", value="India", help="Enter an Indian city such as Ludhiana, Jalandhar, Mohali or Chandigarh, or Remote.")
-            st.caption("Indian city listings: Youth4work. For remote listings, enter Remote (Remotive feed may be delayed by 24 hours).")
-
-            if not skills:
-                st.warning("No skills were detected from the resume, so live job matching may be limited.")
-            else:
-                with st.spinner("Searching live jobs and calculating resume match scores..."):
-                    live_jobs, provider_errors, providers_used, search_query = search_jobs_for_resume(
-                        resume_skills=skills,
-                        location=location,
-                        limit=20
-                    )
-
-                if providers_used:
-                    st.caption(f"Live source(s): {', '.join(providers_used)} • Query: {search_query}")
-                if provider_errors:
-                    with st.expander("Provider diagnostics"):
-                        for provider_error in provider_errors:
-                            st.warning(provider_error)
-
-                if live_jobs:
-                    results = []
-
-                    for job in live_jobs:
-                        job_description = job.description or ""
-
-                        # Use API-provided skills when available.
-                        # If a provider does not return a skill list, use the
-                        # existing resume skill matcher with an empty list.
-                        job_skills = job.skills or []
-
-                        sim = calculate_similarity(cleaned, job_description)
-                        matched, missing, skill_score = skill_match(skills, job_skills)
-                        final_score = combined_score(sim, skill_score)
-
-                        results.append({
-                            "Job": job.title or "Untitled Job",
-                            "Company": job.company or "Unknown Company",
-                            "Location": job.location or location,
-                            "Match Score": final_score,
-                            "Text Similarity": sim,
-                            "Skill Score": skill_score,
-                            "Matched Skills": ", ".join(matched),
-                            "Missing Skills": ", ".join(missing),
-                            "Source": job.source,
-                            "Apply URL": job.url,
-                            "Salary": job.salary,
-                            "Posted": job.posted_date,
-                            "_job": job
-                        })
-
-                    df = pd.DataFrame(results)
-
-                    if not df.empty:
-                        df = df.sort_values("Match Score", ascending=False).reset_index(drop=True)
-
-                        st.dataframe(
-                            df[["Job", "Company", "Location", "Match Score", "Skill Score", "Source"]],
-                            use_container_width=True,
-                            hide_index=True
-                        )
-
-                        st.subheader("Job Details")
-
-                        for _, r in df.iterrows():
-                            with st.expander(f'{r["Job"]} — {r["Company"]} — {r["Match Score"]}%'):
-                                x, y, z = st.columns(3)
-                                x.metric("Overall Match", f'{r["Match Score"]}%')
-                                y.metric("Text Similarity", f'{r["Text Similarity"]}%')
-                                z.metric("Skill Score", f'{r["Skill Score"]}%')
-
-                                st.write("**Company:**", r["Company"])
-                                st.write("**Location:**", r["Location"])
-                                st.write("**Source:**", r["Source"])
-
-                                if r["Salary"]:
-                                    st.write("**Salary:**", r["Salary"])
-                                if r["Posted"]:
-                                    st.write("**Posted:**", r["Posted"])
-
-                                st.write("**Matched Skills:**", r["Matched Skills"] or "None")
-                                st.write("**Missing Skills:**", r["Missing Skills"] or "None")
-
-                                if r["Apply URL"]:
-                                    st.link_button("View / Apply", r["Apply URL"])
-
-                                if r["_job"].description:
-                                    st.write("**Job Description:**")
-                                    st.write(r["_job"].description)
-
-                    else:
-                        st.info("The live API returned no usable jobs.")
-                else:
-                    st.warning(
-                        "No live jobs were returned by the enabled providers. "
-                        "Open Provider diagnostics above for the exact API error. "
-                        "Try a different Indian city or India for nationwide jobs, or check provider diagnostics."
-                    )
-
-            st.divider()
-            st.header("Local Database Jobs")
-
-            local_results = []
-            for job in get_jobs():
-                sim = calculate_similarity(cleaned, job["description"])
-                matched, missing, skill_score = skill_match(skills, job["skills"])
-
-                local_results.append({
-                    "Job": job["title"],
-                    "Company": job["company"],
-                    "Location": job["location"],
-                    "Match Score": combined_score(sim, skill_score),
-                    "Text Similarity": sim,
-                    "Skill Score": skill_score,
-                    "Matched Skills": ", ".join(matched),
-                    "Missing Skills": ", ".join(missing)
-                })
-
-            if local_results:
-                local_df = pd.DataFrame(local_results).sort_values(
-                    "Match Score", ascending=False
-                )
-                st.dataframe(
-                    local_df[["Job", "Company", "Location", "Match Score", "Skill Score"]],
-                    use_container_width=True,
-                    hide_index=True
-                )
-
-        except Exception as e:
-            st.error(f"Could not process PDF: {e}")
+if page == "Resume Screening":
+    if "resume_result" not in st.session_state:
+        st.markdown("""
+    <div class="lightfield-hero">
+        <h1>Find the right role.<br>Start with your resume.</h1>
+        <p>AI resume screening and job recommendations. Understand your strengths, improve ATS compatibility and explore relevant openings.</p>
+        <div class="feature-strip"><span>Resume analysis</span><span>ATS scoring</span><span>Live job search</span></div>
+    </div>
+    """, unsafe_allow_html=True)
+        st.header("Upload Resume")
+        uploaded = st.file_uploader("Upload a PDF resume", type=["pdf"], key=f"resume_upload_{st.session_state.get('upload_version', 0)}")
+        if uploaded:
+            try:
+                with st.spinner("Analyzing your resume..."):
+                    with tempfile.TemporaryDirectory() as folder:
+                        path = Path(folder) / "resume.pdf"
+                        path.write_bytes(uploaded.getvalue())
+                        raw = extract_text_from_pdf(str(path))
+                    if not raw.strip():
+                        raise ValueError("No readable text found. Upload a text-based PDF.")
+                    skills = extract_skills(raw)
+                    sections = extract_sections(raw)
+                    st.session_state["resume_result"] = {"name": uploaded.name, "raw": raw,
+                        "cleaned": clean_text(raw), "skills": skills,
+                        "ats": calculate_ats_score(raw, skills=skills, sections=sections)}
+                st.rerun()
+            except Exception as exc:
+                st.error(f"Could not process PDF: {exc}")
+    else:
+        result = st.session_state["resume_result"]
+        st.markdown("""
+<div class="results-title"><h1>Resume workspace</h1><p>Analysis results and career opportunities</p></div>
+""", unsafe_allow_html=True)
+        rail, panel = st.columns([1, 3.25], gap="large")
+        with rail:
+            with st.container(key="results_navigation"):
+                st.subheader("Your resume")
+                st.caption(result["name"])
+                st.caption("Analysis complete")
+                selected = st.radio("Results navigation", [
+                    "ATS Compatibility", "ATS Improvements", "Extracted Skills",
+                    "Live Job Recommendations", "Local Database Jobs"
+                ], label_visibility="collapsed", key="result_navigation")
+                st.button("Upload another resume", on_click=reset_resume, use_container_width=True)
+        with panel:
+            with st.container(key="results_content"):
+                if selected == "ATS Compatibility":
+                    render_ats(result["ats"])
+                elif selected == "ATS Improvements":
+                    render_suggestions(result["ats"])
+                elif selected == "Extracted Skills":
+                    render_skills(result)
+                elif selected == "Live Job Recommendations":
+                    render_live_jobs(result)
+                elif selected == "Local Database Jobs":
+                    render_local_jobs(result)
 
 elif page == "Job Management":
     st.header("Job Management")
