@@ -18,7 +18,7 @@ from src.ats_scorer import calculate_ats_score
 from src.database import get_jobs, save_job
 from job_api.integrate import search_jobs_for_resume
 
-st.set_page_config(page_title="AI Resume Screening", layout="wide", initial_sidebar_state="collapsed")
+st.set_page_config(page_title="AI Resume Screening", layout="wide", initial_sidebar_state="expanded")
 st.markdown("""
 <style>
 /* Light-field design: warm edges, quiet white canvas, compact ink navigation. */
@@ -56,8 +56,7 @@ st.markdown("""
 }
 [data-testid="stAppViewContainer"], [data-testid="stMain"] { background: transparent; }
 [data-testid="stHeader"] { background: transparent; }
-[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
-[data-testid="stSidebarCollapseButton"] { display: none !important; }
+
 [data-testid="stMainBlockContainer"], .block-container {
     max-width: 1120px; padding-top: 2.65rem; padding-bottom: 5rem;
 }
@@ -140,15 +139,41 @@ st.markdown("""
     [data-testid="stMetric"], .stApp button, .stLinkButton a { transition: none; transform: none !important; }
 }
 
-/* Post-upload workspace: persistent left rail and independently selected views. */
-.st-key-results_navigation {
-    background: #1e201e; color: #f6f4ef; border-radius: 16px;
-    padding: 1.15rem .85rem; position: sticky; top: 4rem;
-    box-shadow: 0 8px 25px #26231d15;
+/* Native left sidebar: flush to viewport, independent of main page width. */
+[data-testid="stSidebar"] {
+    background: #20221f; color: #f6f4ef;
+    border-right: 1px solid #343630;
 }
-.st-key-results_navigation h3, .st-key-results_navigation p,
-.st-key-results_navigation [data-testid="stCaptionContainer"] p { color: #f6f4ef !important; }
-.st-key-results_navigation [data-testid="stRadio"] { width: 100%; margin: .2rem 0 .6rem; }
+[data-testid="stSidebar"][aria-expanded="true"] {
+    width: 290px; min-width: 290px;
+}
+[data-testid="stSidebar"] [data-testid="stSidebarContent"] {
+    padding-top: .5rem; padding-bottom: 1.5rem;
+}
+[data-testid="stSidebar"] [data-testid="stSidebarUserContent"] {
+    padding: 1rem 1.1rem;
+}
+[data-testid="stSidebar"] h3, [data-testid="stSidebar"] p,
+[data-testid="stSidebar"] [data-testid="stCaptionContainer"] p {
+    color: #f6f4ef !important; overflow-wrap: anywhere;
+}
+[data-testid="stSidebar"] [data-testid="stSidebarCollapseButton"] button {
+    color: #f6f4ef;
+}
+.sidebar-workspace-name {
+    font-weight: 600; font-size: 1.2rem; letter-spacing: -.03em;
+    padding-bottom: 1rem; border-bottom: 1px solid #454640;
+}
+.sidebar-workspace-label {
+    color: #b3b5ac; font-size: .73rem; letter-spacing: .09em;
+    text-transform: uppercase; margin: .8rem 0 .25rem;
+}
+.sidebar-file {
+    padding: .85rem; background: #2d302b; border: 1px solid #3b3f37;
+    border-radius: 8px; font-size: .85rem; line-height: 1.5; overflow-wrap: anywhere;
+}
+.sidebar-file small { display: block; color: #a9c6ac; margin-top: .25rem; }
+.st-key-results_navigation [data-testid="stRadio"] { width: 100%; margin: 0; }
 .st-key-results_navigation [role="radiogroup"] {
     display: flex !important; flex-direction: column; align-items: stretch !important;
     justify-content: flex-start; width: 100% !important; gap: 5px;
@@ -156,35 +181,62 @@ st.markdown("""
     padding: 0 !important; background: transparent !important;
 }
 .st-key-results_navigation [role="radiogroup"] label {
-    width: 100%; padding: .72rem .7rem !important; border-radius: 8px !important;
-    min-height: 44px; box-sizing: border-box;
+    position: relative; width: 100%; padding: .75rem .8rem !important;
+    border-radius: 7px !important; min-height: 44px; box-sizing: border-box;
 }
-.st-key-results_navigation [role="radiogroup"] label p { white-space: normal; font-size: .87rem !important; line-height: 1.35; }
+.st-key-results_navigation [role="radiogroup"] label p {
+    white-space: normal; font-size: .9rem !important; line-height: 1.4;
+}
 .st-key-results_navigation [role="radiogroup"] label:has(input:checked) {
     background: #f7e3d5 !important;
 }
 .st-key-results_navigation [role="radiogroup"] label:has(input:checked) p { color: #24211e !important; }
-.st-key-results_navigation .stButton button { background: transparent; border: 1px solid #68665e; color: #fff; width: 100%; }
+.st-key-results_navigation .stButton button {
+    background: transparent; border: 1px solid #68665e; color: #fff; width: 100%;
+}
 .st-key-results_navigation .stButton button:hover { background: #45443f; color: #fff; }
 .st-key-results_content {
-    background: #fff; border: 1px solid #e8e5df; border-radius: 16px;
-    padding: clamp(1rem, 2.3vw, 2rem); min-height: 440px;
-    box-shadow: 0 6px 24px #30241d08;
+    background: #fff; border: 1px solid #e8e5df; border-radius: 12px;
+    padding: clamp(1rem, 2vw, 1.8rem); min-height: 440px;
+    box-shadow: 0 4px 18px #30241d06;
 }
-.results-title { padding: .35rem 0 .9rem; border-bottom: 1px solid #e8e5df; margin-bottom: .65rem; }
-.results-title h1 { font-size: clamp(1.65rem,3vw,2.4rem) !important; letter-spacing: -.045em; margin: 0; padding: 0; }
+.results-title { padding: .25rem 0 .9rem; border-bottom: 1px solid #e8e5df; margin-bottom: .35rem; }
+.results-title h1 { font-size: clamp(1.65rem, 2.6vw, 2.25rem) !important; letter-spacing: -.04em; margin: 0; padding: 0; }
 .results-title p { color: #75716a; margin: .4rem 0 0; }
 .ats-gauge { width: 174px; height: 174px; max-width: 100%; border-radius: 50%; margin: 1rem auto; display: grid; place-items: center; }
 .ats-gauge-inner { width: 146px; height: 146px; border-radius: 50%; background: #fff; display: flex; flex-direction: column; align-items: center; justify-content: center; }
 .ats-gauge-inner strong { font-size: 2.65rem; letter-spacing: -.06em; line-height: 1; color: #22241f; }
 .ats-gauge-inner small { color: #77746c; margin-top: .45rem; }
 .skill-chip { display: inline-block; background: #f5eee8; color: #684632; padding: .5rem .8rem; border-radius: 7px; margin: .2rem .25rem .2rem 0; font-size: .87rem; border: 1px solid #eadbd0; }
-@media(max-width: 760px) { .st-key-results_navigation { position: static; } }
+
 
 </style>
 """, unsafe_allow_html=True)
 
 page = st.radio("Navigation", ["Resume Screening", "Job Management"], horizontal=True, label_visibility="collapsed", key="main_navigation")
+
+# Keep the landing page centered; expand the results workspace to the available viewport.
+if page == "Resume Screening" and "resume_result" in st.session_state:
+    st.markdown("""
+<style>
+[data-testid="stMainBlockContainer"], .block-container {
+    max-width: none !important; width: 100%;
+    padding: 2.6rem clamp(1rem, 3vw, 3rem) 3rem;
+}
+[data-testid="stMain"] .st-key-main_navigation [role="radiogroup"] {
+    margin: 0 auto;
+}
+.st-key-results_content [data-testid="stDataFrame"] { width: 100%; }
+</style>
+""", unsafe_allow_html=True)
+else:
+    st.markdown("""
+<style>
+[data-testid="stSidebar"], [data-testid="stSidebarCollapsedControl"],
+[data-testid="stSidebarCollapseButton"] { display: none !important; }
+</style>
+""", unsafe_allow_html=True)
+
 
 
 def render_ats(ats):
@@ -360,29 +412,29 @@ if page == "Resume Screening":
         st.markdown("""
 <div class="results-title"><h1>Resume workspace</h1><p>Analysis results and career opportunities</p></div>
 """, unsafe_allow_html=True)
-        rail, panel = st.columns([1, 3.25], gap="large")
-        with rail:
+        with st.sidebar:
             with st.container(key="results_navigation"):
-                st.subheader("Your resume")
-                st.caption(result["name"])
-                st.caption("Analysis complete")
+                st.markdown('<div class="sidebar-workspace-name">Resume workspace</div>', unsafe_allow_html=True)
+                st.markdown(f'<div class="sidebar-file">{escape(str(result["name"]))}<small>Analysis complete</small></div>', unsafe_allow_html=True)
+                st.markdown('<div class="sidebar-workspace-label">Analysis &amp; jobs</div>', unsafe_allow_html=True)
                 selected = st.radio("Results navigation", [
                     "ATS Compatibility", "ATS Improvements", "Extracted Skills",
                     "Live Job Recommendations", "Local Database Jobs"
                 ], label_visibility="collapsed", key="result_navigation")
+                st.divider()
                 st.button("Upload another resume", on_click=reset_resume, use_container_width=True)
-        with panel:
-            with st.container(key="results_content"):
-                if selected == "ATS Compatibility":
-                    render_ats(result["ats"])
-                elif selected == "ATS Improvements":
-                    render_suggestions(result["ats"])
-                elif selected == "Extracted Skills":
-                    render_skills(result)
-                elif selected == "Live Job Recommendations":
-                    render_live_jobs(result)
-                elif selected == "Local Database Jobs":
-                    render_local_jobs(result)
+        with st.container(key="results_content"):
+            if selected == "ATS Compatibility":
+                render_ats(result["ats"])
+            elif selected == "ATS Improvements":
+                render_suggestions(result["ats"])
+            elif selected == "Extracted Skills":
+                render_skills(result)
+            elif selected == "Live Job Recommendations":
+                render_live_jobs(result)
+            elif selected == "Local Database Jobs":
+                render_local_jobs(result)
+
 
 elif page == "Job Management":
     st.header("Job Management")
