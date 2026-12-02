@@ -294,7 +294,7 @@ def render_live_jobs(result):
             st.write("**Matched Skills:**", row["Matched Skills"] or "None")
             st.write("**Missing Skills:**", row["Missing Skills"] or "None")
             if row["Apply URL"]:
-                st.link_button("View / Apply", row["Apply URL"], key=f"job_apply_{index}")
+                st.link_button("View / Apply", row["Apply URL"])
             if row["_job"].description:
                 st.write("**Job Description:**")
                 st.write(row["_job"].description)
