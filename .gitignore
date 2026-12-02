@@ -20,3 +20,6 @@ resumes/*
 .vscode/*.log
 .DS_Store
 Thumbs.db
+
+# Local job data (not uploaded to GitHub)
+database/*.sqlite3*
