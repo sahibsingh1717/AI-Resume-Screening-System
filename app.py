@@ -15,7 +15,7 @@ from src.resume_parser import extract_text_from_pdf
 from src.text_processor import clean_text, extract_skills, extract_sections
 from src.matcher import calculate_similarity, skill_match, combined_score
 from src.ats_scorer import calculate_ats_score
-from src.database import get_jobs, save_job
+from src.database import get_jobs, save_job, database_backend
 from job_api.integrate import search_jobs_for_resume
 
 st.set_page_config(page_title="AI Resume Screening", layout="wide", initial_sidebar_state="expanded")
@@ -438,6 +438,10 @@ if page == "Resume Screening":
 
 elif page == "Job Management":
     st.header("Job Management")
+    try:
+        st.caption(f"Storage: {database_backend()}")
+    except Exception:
+        st.warning("Configured database unavailable. Check your local database settings.")
 
     with st.form("job"):
         title = st.text_input("Job Title")
@@ -448,17 +452,20 @@ elif page == "Job Management":
 
         if st.form_submit_button("Save Job"):
             try:
-                save_job(
+                backend = save_job(
                     title,
                     company,
                     location,
                     description,
                     [x.strip().lower() for x in skills.split(",") if x.strip()]
                 )
-                st.success("Job saved to MySQL.")
+                st.success(f"Job saved successfully to {backend}.")
             except Exception as e:
-                st.error(f"MySQL save failed: {e}. The screening page still works with demo/local jobs.")
+                st.error(f"Could not save job: {e}")
 
-    jobs = get_jobs()
-    if jobs:
-        st.dataframe(pd.DataFrame(jobs), use_container_width=True, hide_index=True)
+    try:
+        jobs = get_jobs()
+        if jobs:
+            st.dataframe(pd.DataFrame(jobs), use_container_width=True, hide_index=True)
+    except Exception:
+        st.error("Unable to load saved jobs. Check database settings.")
