@@ -1,4 +1,5 @@
 import sys
+import re
 import tempfile
 from html import escape
 from pathlib import Path
@@ -17,6 +18,8 @@ from src.matcher import calculate_similarity, skill_match, combined_score
 from src.ats_scorer import calculate_ats_score
 from src.database import get_jobs, save_job, database_backend
 from job_api.integrate import search_jobs_for_resume
+from job_api.providers.youth4work import Youth4workClient
+from job_api.providers.remotive import RemotiveClient
 
 st.set_page_config(page_title="AI Resume Screening", layout="wide", initial_sidebar_state="expanded")
 st.markdown("""
@@ -213,7 +216,7 @@ st.markdown("""
 </style>
 """, unsafe_allow_html=True)
 
-page = st.radio("Navigation", ["Resume Screening", "Job Management"], horizontal=True, label_visibility="collapsed", key="main_navigation")
+page = st.radio("Navigation", ["Resume Screening", "Find Jobs"], horizontal=True, label_visibility="collapsed", key="main_navigation")
 
 # Keep the landing page centered; expand the results workspace to the available viewport.
 if page == "Resume Screening" and "resume_result" in st.session_state:
@@ -436,36 +439,128 @@ if page == "Resume Screening":
                 render_local_jobs(result)
 
 
-elif page == "Job Management":
-    st.header("Job Management")
-    try:
-        st.caption(f"Storage: {database_backend()}")
-    except Exception:
-        st.warning("Configured database unavailable. Check your local database settings.")
+elif page == "Find Jobs":
+    st.markdown("""
+<div class="results-title"><h1>Find jobs</h1><p>Choose your preferences to discover matching vacancies. No job description or manual entry required.</p></div>
+""", unsafe_allow_html=True)
+    roles = {
+        "All roles": (),
+        "Data Analyst": ("data analyst", "business intelligence analyst", "bi analyst"),
+        "Data Scientist": ("data scientist", "data science"),
+        "Machine Learning Engineer": ("machine learning", "ml engineer", "ai engineer"),
+        "AI / ML Intern": ("ai intern", "ml intern", "machine learning intern", "artificial intelligence intern"),
+        "Python Developer": ("python developer", "python engineer"),
+        "Software Developer": ("software developer", "software engineer", "application developer"),
+        "Web Developer": ("web developer", "frontend developer", "front end developer", "full stack developer", "full-stack developer"),
+        "Backend Developer": ("backend developer", "back end developer", "back-end developer"),
+        "Full Stack Developer": ("full stack", "full-stack"),
+        "Data Engineer": ("data engineer", "etl developer"),
+        "Business Analyst": ("business analyst",),
+        "QA / Software Tester": ("qa engineer", "quality assurance", "software tester", "test engineer"),
+        "IT Support": ("it support", "technical support", "help desk"),
+        "UI / UX Designer": ("ui designer", "ux designer", "ui/ux", "product designer"),
+        "Digital Marketing": ("digital marketing", "seo specialist", "marketing executive"),
+        "Sales Executive": ("sales executive", "sales associate", "sales representative"),
+        "Customer Support": ("customer support", "customer service"),
+        "Accountant": ("accountant", "accounting"),
+        "HR Executive": ("hr executive", "human resources", "recruiter"),
+        "Internship": ("intern", "internship"),
+    }
+    query_overrides = {
+        "AI / ML Intern": "machine learning intern",
+        "QA / Software Tester": "software tester",
+        "UI / UX Designer": "UX designer",
+        "HR Executive": "HR executive",
+    }
+    locations = ["India", "Ludhiana", "Jalandhar", "Mohali", "Chandigarh", "Amritsar",
+                 "Patiala", "Bathinda", "Pathankot", "Delhi", "New Delhi", "Noida",
+                 "Gurugram", "Bangalore", "Hyderabad", "Pune", "Mumbai", "Chennai",
+                 "Kolkata", "Ahmedabad", "Jaipur", "Remote"]
+    types = {"Any job type": "", "Full-time": "full-time", "Part-time": "part-time",
+             "Internship": "internship", "Work from home": "work-from-home"}
+    skill_options = ["Python", "SQL", "Pandas", "NumPy", "Machine Learning", "NLP",
+                     "Data Analysis", "Data Visualization", "Scikit-learn", "Excel",
+                     "Power BI", "Tableau", "Java", "JavaScript", "HTML", "CSS",
+                     "React", "Node.js", "Django", "Flask", "FastAPI", "Git",
+                     "MySQL", "TensorFlow", "PyTorch", "Communication", "Accounting",
+                     "Digital Marketing", "Sales", "Customer Service"]
+    resume = st.session_state.get("resume_result", {})
+    known = {x.casefold(): x for x in skill_options}
+    for skill in resume.get("skills", []):
+        known.setdefault(str(skill).casefold(), str(skill))
+    def contains_term(text, term):
+        return bool(re.search(r"(?<!\w)" + re.escape(term.casefold()) + r"(?!\w)", text.casefold()))
 
-    with st.form("job"):
-        title = st.text_input("Job Title")
-        company = st.text_input("Company")
-        location = st.text_input("Location")
-        description = st.text_area("Job Description")
-        skills = st.text_input("Required Skills (comma separated)")
+    with st.container(border=True):
+        left, right = st.columns(2)
+        with left:
+            role = st.selectbox("Job role", ["Choose a role"] + list(roles), key="explore_role")
+        with right:
+            city = st.selectbox("Location", locations, key="explore_city")
+        left, right = st.columns(2)
+        with left:
+            source = st.selectbox("Job source", ["Live jobs", "Saved local jobs", "Both"], key="explore_source")
+        with right:
+            job_type = st.selectbox("Job type", list(types), key="explore_type",
+                                    disabled=city == "Remote" or source == "Saved local jobs")
+        selected_skills = st.multiselect("Skills (optional — match any selected skill)", sorted(known.values(), key=str.casefold), key="explore_skills")
+        page_limit = st.selectbox("Maximum live results to retrieve", [20, 60, 100], index=1,
+                                  disabled=source == "Saved local jobs" or city == "Remote", key="explore_limit")
+    if role == "Choose a role":
+        st.info("Select a job role above to see matching jobs automatically.")
+    else:
+        query = "" if role == "All roles" else query_overrides.get(role, role)
+        aliases = roles[role]
+        def matches(title, text, skills, strict_role):
+            content_text = " ".join([str(title), str(text), " ".join(map(str, skills or []))])
+            if strict_role and aliases and not any(contains_term(str(title), alias) for alias in aliases):
+                return False
+            return not selected_skills or any(contains_term(content_text, skill) for skill in selected_skills)
 
-        if st.form_submit_button("Save Job"):
+        if source in {"Live jobs", "Both"}:
+            st.subheader("Live vacancies")
             try:
-                backend = save_job(
-                    title,
-                    company,
-                    location,
-                    description,
-                    [x.strip().lower() for x in skills.split(",") if x.strip()]
-                )
-                st.success(f"Job saved successfully to {backend}.")
-            except Exception as e:
-                st.error(f"Could not save job: {e}")
-
-    try:
-        jobs = get_jobs()
-        if jobs:
-            st.dataframe(pd.DataFrame(jobs), use_container_width=True, hide_index=True)
-    except Exception:
-        st.error("Unable to load saved jobs. Check database settings.")
+                with st.spinner("Finding matching vacancies..."):
+                    if city == "Remote":
+                        jobs = RemotiveClient().search(query=query, location="Remote", limit=1000)
+                        more = False
+                        st.caption("Source: Remotive. Remote listings have a 24-hour delay and may have country eligibility restrictions. Job type filtering is not available here.")
+                    else:
+                        jobs, more = Youth4workClient().search_selected(role=query, location=city, job_type=types[job_type], max_pages=page_limit // 20)
+                        st.caption("Source: Youth4work. Search uses the selected role, location and job type.")
+                filtered = [job for job in jobs if matches(job.title, job.description, job.skills, strict_role=city == "Remote")]
+                st.write(f"**{len(filtered)} results** from the retrieved listings")
+                if more:
+                    st.caption("More provider results may be available. Increase the maximum live results to retrieve additional pages.")
+                if not filtered:
+                    st.info("No matching live vacancies returned. Try a broader role, another city or fewer skill filters.")
+                for job in filtered:
+                    with st.container(border=True):
+                        st.markdown(f"**{job.title}**")
+                        st.caption(f"{job.company} · {job.location} · {job.source}")
+                        if job.salary:
+                            st.write("Salary:", job.salary)
+                        if job.posted_date:
+                            st.caption(f"Posted: {job.posted_date}")
+                        if job.skills:
+                            st.write("Skills:", ", ".join(map(str, job.skills)))
+                        if job.url and job.url.startswith(("https://", "http://")):
+                            st.link_button("View / Apply", job.url)
+            except Exception as exc:
+                st.warning(f"Live search unavailable: {exc}")
+        if source in {"Saved local jobs", "Both"}:
+            st.subheader("Saved local jobs")
+            st.caption("Includes existing demo and manually saved records; these are not verified live vacancies. Job type is not stored locally.")
+            try:
+                rows = []
+                for job in get_jobs():
+                    if city != "India" and not contains_term(job["location"], city):
+                        continue
+                    if matches(job["title"], job["description"], job["skills"], strict_role=True):
+                        rows.append({"Job": job["title"], "Company": job["company"], "Location": job["location"], "Skills": ", ".join(job["skills"])})
+                if rows:
+                    st.dataframe(pd.DataFrame(rows), use_container_width=True, hide_index=True)
+                else:
+                    st.info("No matching saved jobs.")
+            except Exception as exc:
+                st.warning(f"Local database unavailable: {exc}")
