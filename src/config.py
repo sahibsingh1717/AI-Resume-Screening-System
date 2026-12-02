@@ -1,8 +1,11 @@
+import os
+
 MYSQL_CONFIG = {
-    "host": "localhost",
-    "user": "root",
-    "password": "YOUR_MYSQL_PASSWORD",
-    "database": "resume_screening"
+    "host": os.getenv("MYSQL_HOST", "localhost"),
+    "user": os.getenv("MYSQL_USER", "root"),
+    "password": os.getenv("MYSQL_PASSWORD", ""),
+    "database": os.getenv("MYSQL_DATABASE", "resume_screening"),
+    "connection_timeout": 5,
 }
 
 DEMO_JOBS = [
